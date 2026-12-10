@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from app.api.deps import OptionalUser
+from app.api.deps import OptionalUser, RecipeRateLimit
 from app.db.session import DbSession
 from app.schemas.allergens import RecipeAllergenCheck
 from app.schemas.nutrition import MAX_DAILY_KCAL, MIN_DAILY_KCAL, RecipeNutrition
@@ -20,7 +20,12 @@ from app.services.silpo_connections import get_status as silpo_status
 router = APIRouter(prefix="/recipes", tags=["recipes"])
 
 
-@router.post("", response_model=RecipeRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=RecipeRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[RecipeRateLimit],
+)
 async def create_recipe(
     req: RecipeRequest, db: DbSession, llm: LLMDep, user: OptionalUser
 ) -> RecipeRead:

@@ -138,9 +138,13 @@ class GeminiLLM:
                 continue
 
             latency_ms = int((time.perf_counter() - started) * 1000)
+            # `fallback=` feeds the log-based metric behind the "frequent fallback" alert
+            # (infra/monitoring); keep the key=value format stable.
             logger.info(
-                "llm ok model=%s prompt_tokens=%s output_tokens=%s latency_ms=%d attempt=%d",
+                "llm ok model=%s fallback=%s prompt_tokens=%s output_tokens=%s latency_ms=%d "
+                "attempt=%d",
                 model,
+                str(model != s.gemini_model).lower(),
                 prompt_tokens,
                 output_tokens,
                 latency_ms,

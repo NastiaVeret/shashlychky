@@ -5,6 +5,7 @@ from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from app.api.deps import get_recipe_limiters, limit_recipe_generation
 from app.core.errors import LLMUnavailableError, ProductDataUnavailableError
 from app.db.session import get_engine
 from app.integrations.silpo.catalog import Candidate, IngredientMatch, ProductCard, ProductCatalog
@@ -29,6 +30,25 @@ SAMPLE_RECIPE = RecipeContent(
     tips=None,
     clarifying_question=None,
 )
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limits() -> None:
+    """Rate-limit state is process-wide; every test starts with a clean budget."""
+    for limiter in get_recipe_limiters():
+        limiter.reset()
+
+
+@pytest.fixture
+def no_rate_limit() -> Iterator[None]:
+    """For tests that need more recipe generations than the rate limit allows."""
+
+    async def unlimited() -> None:
+        return None
+
+    app.dependency_overrides[limit_recipe_generation] = unlimited
+    yield
+    app.dependency_overrides.pop(limit_recipe_generation, None)
 
 
 class FakeLLM:

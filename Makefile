@@ -13,7 +13,7 @@ SCHEMA := frontend/src/api/schema.d.ts
 OPENAPI_JSON := frontend/src/api/openapi.json
 
 .PHONY: help install dev db db-stop backend frontend migrate migration seed silpo-mock types types-check \
-        check check-backend check-frontend test test-backend format lint eval eval-live clean
+        check check-backend check-frontend test test-backend format lint eval eval-live alerts clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -97,6 +97,9 @@ eval: ## LLM eval suite, offline: scripted answers through the real client (free
 
 eval-live: ## LLM eval against the real model: make eval-live REPEATS=5 (needs GEMINI_API_KEY, costs)
 	cd backend && uv run python -m evals --live --repeats $(REPEATS) --out ../docs/eval-report.md
+
+alerts: ## Create/update Cloud Monitoring alerts: PROJECT_ID=... NOTIFICATION_CHANNELS=... make alerts
+	infra/monitoring/apply.sh
 
 clean: ## Remove build artifacts and caches
 	rm -rf frontend/dist backend/.pytest_cache backend/.mypy_cache backend/.ruff_cache

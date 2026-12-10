@@ -1,0 +1,19 @@
+# Log-based counter: one point per successful recipe generation, labelled by whether a fallback
+# model answered. Source: the "llm ok model=... fallback=true|false" line in
+# backend/app/services/llm.py (keep that format stable).
+description: Successful LLM generations, by whether a fallback model answered
+filter: >-
+  resource.type="cloud_run_revision"
+  AND resource.labels.service_name="shashlychky-backend"
+  AND textPayload:"llm ok model="
+labelExtractors:
+  fallback: REGEXP_EXTRACT(textPayload, "fallback=(true|false)")
+  model: REGEXP_EXTRACT(textPayload, "llm ok model=(\\S+)")
+metricDescriptor:
+  metricKind: DELTA
+  valueType: INT64
+  labels:
+    - key: fallback
+      valueType: STRING
+    - key: model
+      valueType: STRING
