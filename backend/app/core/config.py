@@ -65,6 +65,17 @@ class Settings(BaseSettings):
     login_max_attempts: int = 5
     login_lockout_minutes: int = 15
 
+    # Rate limits on recipe generation (each request is a paid Gemini call). Per client: the
+    # logged-in user, otherwise the client IP. The global cap protects the model quota from
+    # many clients at once. Counted per Cloud Run instance. 0 disables a limit.
+    recipe_rate_limit_per_minute: int = 5
+    recipe_rate_limit_per_hour: int = 30
+    recipe_rate_limit_global_per_minute: int = 60
+    # Proxies that append to X-Forwarded-For in front of the app: Firebase Hosting and the
+    # Cloud Run front end. The client IP is this many entries from the right; anything further
+    # left is client-supplied and spoofable. 0 ignores the header (direct connections).
+    trusted_proxy_hops: int = 2
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

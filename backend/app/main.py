@@ -22,7 +22,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 async def app_error_handler(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, AppError)
-    response = JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+    response = JSONResponse(
+        status_code=exc.status_code, content={"detail": exc.detail}, headers=exc.headers
+    )
     if isinstance(exc, SessionExpiredError):
         # Imported here to keep app.main free of router-level dependencies at import time.
         from app.api.deps import clear_session_cookie

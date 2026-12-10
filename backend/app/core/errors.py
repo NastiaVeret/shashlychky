@@ -6,6 +6,7 @@ class AppError(Exception):
 
     status_code = 500
     detail = "Внутрішня помилка"
+    headers: dict[str, str] | None = None
 
     def __init__(self, detail: str | None = None) -> None:
         super().__init__(detail or self.detail)
@@ -45,6 +46,17 @@ class InvalidCredentialsError(NotAuthenticatedError):
 class TooManyLoginAttemptsError(AppError):
     status_code = 429
     detail = "Забагато невдалих спроб входу. Спробуйте пізніше."
+
+
+class RateLimitedError(AppError):
+    """Too many recipe generations from this client (or from everyone) in a short time."""
+
+    status_code = 429
+    detail = "Забагато запитів на генерацію рецептів. Спробуйте трохи пізніше."
+
+    def __init__(self, retry_after: str) -> None:
+        super().__init__()
+        self.headers = {"Retry-After": retry_after}
 
 
 class AllergenInProductsError(AppError):

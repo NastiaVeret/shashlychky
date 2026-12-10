@@ -151,7 +151,7 @@ async def test_stale_session_cookie_returns_401_and_clears_cookie(
 
 
 async def test_recent_titles_are_capped(
-    client: AsyncClient, fake_llm: FakeLLM, logged_in: None
+    client: AsyncClient, fake_llm: FakeLLM, logged_in: None, no_rate_limit: None
 ) -> None:
     fake_llm.responses = [
         SAMPLE_RECIPE.model_copy(update={"title": f"Страва {i}"})

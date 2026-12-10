@@ -1,5 +1,6 @@
 from httpx import AsyncClient
 
+from app.core.config import get_settings
 from app.schemas.recipes import Ingredient, RecipeContent
 from tests.conftest import FakeCatalogProvider, FakeLLM, FakeNutrition
 
@@ -264,3 +265,34 @@ async def test_home_mode_still_needs_products(client: AsyncClient, fake_llm: Fak
 
     assert response.status_code == 422
     assert fake_llm.calls == []
+
+
+async def test_create_recipe_over_rate_limit_returns_429(
+    client: AsyncClient, fake_llm: FakeLLM, db_required: None
+) -> None:
+    payload = {"products": ["яйця"]}
+    for _ in range(get_settings().recipe_rate_limit_per_minute):
+        assert (await client.post("/api/v1/recipes", json=payload)).status_code == 201
+
+    response = await client.post("/api/v1/recipes", json=payload)
+    assert response.status_code == 429
+    assert int(response.headers["Retry-After"]) > 0
+    assert "Забагато запитів" in response.json()["detail"]
+    assert len(fake_llm.calls) == get_settings().recipe_rate_limit_per_minute
+
+
+async def test_rate_limit_is_per_client_ip(
+    client: AsyncClient, fake_llm: FakeLLM, db_required: None
+) -> None:
+    payload = {"products": ["яйця"]}
+    # Firebase Hosting and the Cloud Run front end each append to X-Forwarded-For
+    first = {"X-Forwarded-For": "203.0.113.1, 10.0.0.1"}
+    for _ in range(get_settings().recipe_rate_limit_per_minute):
+        await client.post("/api/v1/recipes", json=payload, headers=first)
+    assert (await client.post("/api/v1/recipes", json=payload, headers=first)).status_code == 429
+
+    # a spoofed leftmost entry does not reset the budget; another real client still gets in
+    spoofed = {"X-Forwarded-For": "1.2.3.4, 203.0.113.1, 10.0.0.1"}
+    assert (await client.post("/api/v1/recipes", json=payload, headers=spoofed)).status_code == 429
+    other = {"X-Forwarded-For": "198.51.100.7, 10.0.0.1"}
+    assert (await client.post("/api/v1/recipes", json=payload, headers=other)).status_code == 201
