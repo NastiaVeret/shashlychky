@@ -1,0 +1,20 @@
+{
+  "displayName": "Shashlychky backend: 5xx > 1%",
+  "documentation": {
+    "content": "Більше 1% запитів до бекенду за 15 хв завершились помилкою сервера (5xx). 503 від Gemini теж рахується: для користувача це помилка.\n\nДе дивитися: Cloud Run → shashlychky-backend → Logs, фільтр `httpRequest.status>=500`.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "5xx ratio > 1% over 15 min (at least 20 requests)",
+      "conditionPrometheusQueryLanguage": {
+        "query": "(sum(increase(run_googleapis_com:request_count{monitored_resource=\"cloud_run_revision\",service_name=\"shashlychky-backend\",response_code_class=\"5xx\"}[15m])) / sum(increase(run_googleapis_com:request_count{monitored_resource=\"cloud_run_revision\",service_name=\"shashlychky-backend\"}[15m])) > 0.01) and on() (sum(increase(run_googleapis_com:request_count{monitored_resource=\"cloud_run_revision\",service_name=\"shashlychky-backend\"}[15m])) >= 20)",
+        "duration": "0s",
+        "evaluationInterval": "60s"
+      }
+    }
+  ],
+  "alertStrategy": { "autoClose": "3600s" },
+  "severity": "ERROR"
+}

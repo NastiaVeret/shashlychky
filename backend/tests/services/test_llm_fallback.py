@@ -1,6 +1,7 @@
 """Fallback behaviour of GeminiLLM, with the SDK call stubbed out."""
 
 import asyncio
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -58,23 +59,28 @@ def _make_llm(
     return llm, calls
 
 
-async def test_primary_success_does_not_touch_fallback() -> None:
+async def test_primary_success_does_not_touch_fallback(caplog: pytest.LogCaptureFixture) -> None:
     llm, calls = _make_llm(lambda _m: _Response(SAMPLE_RECIPE))
-    result = await llm.generate(system="s", user="u", schema=RecipeContent)
+    with caplog.at_level(logging.INFO, logger="app.services.llm"):
+        result = await llm.generate(system="s", user="u", schema=RecipeContent)
     assert result.model == "primary"
     assert calls == ["primary"]
+    assert "llm ok model=primary fallback=false" in caplog.text
 
 
-async def test_overloaded_primary_falls_back_once() -> None:
+async def test_overloaded_primary_falls_back_once(caplog: pytest.LogCaptureFixture) -> None:
     def behaviour(model: str) -> Any:
         if model == "primary":
             raise _server_error(503)
         return _Response(SAMPLE_RECIPE)
 
     llm, calls = _make_llm(behaviour)
-    result = await llm.generate(system="s", user="u", schema=RecipeContent)
+    with caplog.at_level(logging.INFO, logger="app.services.llm"):
+        result = await llm.generate(system="s", user="u", schema=RecipeContent)
     assert result.model == "fallback"
     assert calls == ["primary", "fallback"]
+    # the "frequent fallback" alert counts these lines (infra/monitoring)
+    assert "llm ok model=fallback fallback=true" in caplog.text
 
 
 async def test_fallback_call_uses_thinking_level_not_budget() -> None:

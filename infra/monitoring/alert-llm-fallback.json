@@ -1,0 +1,20 @@
+{
+  "displayName": "Shashlychky backend: frequent fallback to backup Gemini model",
+  "documentation": {
+    "content": "Понад 20% успішних генерацій за 30 хв відповіла не основна модель (GEMINI_MODEL), а резервна. Основна модель перевантажена, вичерпала квоту або зникла (404). Відповіді повільніші й можуть бути дорожчими.\n\nДе дивитися: логи `llm ok ... fallback=true`, `llm rate limited`, `llm model unusable`.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "fallback share > 20% over 30 min (at least 10 generations)",
+      "conditionPrometheusQueryLanguage": {
+        "query": "(sum(increase(logging_googleapis_com:user_llm_generations{monitored_resource=\"cloud_run_revision\",fallback=\"true\"}[30m])) / sum(increase(logging_googleapis_com:user_llm_generations{monitored_resource=\"cloud_run_revision\"}[30m])) > 0.2) and on() (sum(increase(logging_googleapis_com:user_llm_generations{monitored_resource=\"cloud_run_revision\"}[30m])) >= 10)",
+        "duration": "0s",
+        "evaluationInterval": "60s"
+      }
+    }
+  ],
+  "alertStrategy": { "autoClose": "3600s" },
+  "severity": "WARNING"
+}
